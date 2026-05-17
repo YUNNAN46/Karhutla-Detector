@@ -15,7 +15,7 @@ def _load_geometries():
     if _geometries is None:
         with open(_GEOJSON_PATH) as f:
             data = json.load(f)
-        _geometries = [shape(feature['geometry']) for feature in data['features']]
+        _geometries = [shape(feature['geometry']).buffer(0.05) for feature in data['features']]
         logger.info("Indonesia land polygon loaded")
     return _geometries
 
