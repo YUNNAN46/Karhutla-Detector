@@ -7,4 +7,4 @@ RUN pip install --no-cache-dir -r requirements.txt && \
     chown appuser /app/data /app/credentials
 COPY app/ ./app/
 USER appuser
-CMD ["python", "app/main.py"]
+CMD ["python", "-m", "app.main"]
