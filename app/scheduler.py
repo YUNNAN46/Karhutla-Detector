@@ -1,4 +1,5 @@
 import logging
+import time
 from datetime import datetime, timezone
 
 from app.database import init_db, save_hotspot
@@ -57,6 +58,8 @@ def run_pipeline(config: dict) -> None:
                 )
             except Exception as e:
                 logger.warning(f"Telegram alert failed for ({lat:.2f},{lon:.2f}): {e}")
+
+            time.sleep(2)
 
             save_hotspot(conn, lat, lon, hotspot['frp'], hotspot['confidence'],
                          risk, hotspot['acq_date'], alerted_at)
