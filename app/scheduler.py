@@ -1,0 +1,62 @@
+import logging
+from datetime import datetime, timezone
+
+from app.database import init_db, save_hotspot
+from app.fetcher import fetch_hotspots
+from app.filter import filter_hotspots
+from app.deduplicator import is_duplicate
+from app.risk_scorer import get_weather, calculate_risk
+from app.alert_sender import send_alert
+from app.sheet_logger import log_to_sheet
+
+logger = logging.getLogger(__name__)
+
+
+def run_pipeline(config: dict) -> None:
+    conn = init_db(config['db_path'])
+
+    hotspots = fetch_hotspots(config['firms_api_key'])
+    hotspots = filter_hotspots(hotspots)
+    logger.info(f"Fetched {len(hotspots)} valid hotspots after filtering")
+
+    alerted = 0
+    for hotspot in hotspots:
+        lat = hotspot['latitude']
+        lon = hotspot['longitude']
+
+        if is_duplicate(conn, lat, lon):
+            continue
+
+        try:
+            weather = get_weather(lat, lon)
+        except Exception as e:
+            logger.warning(f"Weather fetch failed for ({lat},{lon}): {e} — using neutral fallback")
+            weather = {'humidity': 50.0, 'wind_speed': 10.0}
+
+        risk = calculate_risk(hotspot['frp'], weather['humidity'], weather['wind_speed'])
+        alerted_at = datetime.now(timezone.utc).isoformat()
+
+        send_alert(
+            config['telegram_bot_token'],
+            config['telegram_channel_id'],
+            lat, lon, hotspot['frp'],
+            weather['humidity'], weather['wind_speed'], risk,
+        )
+
+        save_hotspot(conn, lat, lon, hotspot['frp'], hotspot['confidence'],
+                     risk, hotspot['acq_date'], alerted_at)
+
+        try:
+            log_to_sheet(
+                config['google_sheet_id'],
+                config['google_service_account_json'],
+                lat, lon, hotspot['frp'],
+                weather['humidity'], weather['wind_speed'], risk,
+            )
+        except Exception as e:
+            logger.warning(f"Sheet logging failed: {e}")
+
+        logger.info(f"Alerted hotspot ({lat:.2f}, {lon:.2f}) risk={risk}")
+        alerted += 1
+
+    logger.info(f"Pipeline complete — {alerted} new hotspot(s) alerted")
