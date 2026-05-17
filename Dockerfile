@@ -1,6 +1,8 @@
 FROM python:3.11-slim
 WORKDIR /app
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+RUN pip install --no-cache-dir -r requirements.txt && \
+    adduser --disabled-password --gecos '' appuser
 COPY app/ ./app/
+USER appuser
 CMD ["python", "app/main.py"]
