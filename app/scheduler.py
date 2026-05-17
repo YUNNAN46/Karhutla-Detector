@@ -9,6 +9,7 @@ from app.risk_scorer import get_weather, calculate_risk
 from app.alert_sender import send_alert
 from app.sheet_logger import log_to_sheet
 from app.geocoder import get_location_name
+from app.land_checker import is_on_land
 
 logger = logging.getLogger(__name__)
 
@@ -41,7 +42,10 @@ def run_pipeline(config: dict) -> None:
             risk = calculate_risk(hotspot['frp'], weather['humidity'], weather['wind_speed'])
             alerted_at = datetime.now(timezone.utc).isoformat()
 
-            location_name = get_location_name(lat, lon)
+            if is_on_land(lat, lon):
+                location_name = get_location_name(lat, lon)
+            else:
+                location_name = "Perairan Indonesia (kemungkinan kapal atau gas flare)"
 
             try:
                 send_alert(
