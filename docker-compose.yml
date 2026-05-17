@@ -1,0 +1,8 @@
+services:
+  karhutla:
+    build: .
+    env_file: .env
+    volumes:
+      - ./data:/app/data
+      - ./credentials:/app/credentials
+    restart: unless-stopped
