@@ -8,6 +8,7 @@ from app.deduplicator import is_duplicate
 from app.risk_scorer import get_weather, calculate_risk
 from app.alert_sender import send_alert
 from app.sheet_logger import log_to_sheet
+from app.geocoder import get_location_name
 
 logger = logging.getLogger(__name__)
 
@@ -40,12 +41,15 @@ def run_pipeline(config: dict) -> None:
             risk = calculate_risk(hotspot['frp'], weather['humidity'], weather['wind_speed'])
             alerted_at = datetime.now(timezone.utc).isoformat()
 
+            location_name = get_location_name(lat, lon)
+
             try:
                 send_alert(
                     config['telegram_bot_token'],
                     config['telegram_channel_id'],
                     lat, lon, hotspot['frp'],
                     weather['humidity'], weather['wind_speed'], risk,
+                    location_name,
                 )
             except Exception as e:
                 logger.warning(f"Telegram alert failed for ({lat:.2f},{lon:.2f}): {e}")
@@ -61,7 +65,7 @@ def run_pipeline(config: dict) -> None:
                     weather['humidity'], weather['wind_speed'], risk,
                 )
             except Exception as e:
-                logger.warning(f"Sheet logging failed: {e}")
+                logger.warning(f"Sheet logging failed: {repr(e)}")
 
             logger.info(f"Alerted hotspot ({lat:.2f}, {lon:.2f}) risk={risk}")
             alerted += 1

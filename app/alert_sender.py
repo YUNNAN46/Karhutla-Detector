@@ -8,19 +8,21 @@ RISK_EMOJI = {'LOW': '🟡', 'MEDIUM': '🟠', 'HIGH': '🔴'}
 
 
 def send_alert(bot_token: str, channel_id: str, lat: float, lon: float,
-               frp: float, humidity: float, wind_speed: float, risk_level: str) -> None:
-    text = _format_message(lat, lon, frp, humidity, wind_speed, risk_level)
+               frp: float, humidity: float, wind_speed: float, risk_level: str,
+               location_name: str = 'Indonesia') -> None:
+    text = _format_message(lat, lon, frp, humidity, wind_speed, risk_level, location_name)
     asyncio.run(_send(bot_token, channel_id, text, lat, lon))
 
 
 def _format_message(lat: float, lon: float, frp: float, humidity: float,
-                    wind_speed: float, risk_level: str) -> str:
+                    wind_speed: float, risk_level: str,
+                    location_name: str = 'Indonesia') -> str:
     emoji = RISK_EMOJI[risk_level]
     now = datetime.now(WIB).strftime("%Y-%m-%d %H:%M WIB")
     maps_url = f"https://maps.google.com/?q={lat},{lon}"
     return (
         f"🔥 HOTSPOT TERDETEKSI\n"
-        f"Lokasi  : {lat:.2f}°, {lon:.2f}°\n"
+        f"Lokasi  : {lat:.2f}°, {lon:.2f}° ({location_name})\n"
         f"FRP     : {frp:.1f} MW\n"
         f"Humidity: {humidity:.0f}%\n"
         f"Angin   : {wind_speed:.1f} km/h\n"

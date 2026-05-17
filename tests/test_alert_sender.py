@@ -31,6 +31,16 @@ def test_format_message_risk_emojis():
         assert emoji in msg
 
 
+def test_format_message_contains_location_name():
+    msg = _format_message(-0.52, 111.34, 67.3, 32.0, 28.0, "HIGH", "Kalimantan Barat")
+    assert "Kalimantan Barat" in msg
+
+
+def test_format_message_default_location_name():
+    msg = _format_message(-0.52, 111.34, 67.3, 32.0, 28.0, "HIGH")
+    assert "Indonesia" in msg
+
+
 def test_send_alert_triggers_asyncio_run():
     with patch('app.alert_sender.asyncio.run') as mock_run:
         send_alert('token', '@channel', -0.52, 111.34, 67.3, 32.0, 28.0, "HIGH")
