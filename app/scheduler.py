@@ -46,7 +46,7 @@ def run_pipeline(config: dict) -> None:
             if is_on_land(lat, lon):
                 location_name = get_location_name(lat, lon)
             else:
-                location_name = "Perairan Indonesia (kemungkinan kapal atau gas flare)"
+                location_name = "Perairan"
 
             try:
                 send_alert(
