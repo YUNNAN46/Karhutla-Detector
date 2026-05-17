@@ -7,7 +7,7 @@ from app.fetcher import fetch_hotspots
 from app.filter import filter_hotspots
 from app.deduplicator import is_duplicate
 from app.risk_scorer import get_weather, calculate_risk
-from app.alert_sender import send_alert
+from app.alert_sender import send_alert, send_methodology_note
 from app.sheet_logger import log_to_sheet
 from app.geocoder import get_location_name
 from app.land_checker import is_on_land
@@ -76,6 +76,16 @@ def run_pipeline(config: dict) -> None:
 
             logger.info(f"Alerted hotspot ({lat:.2f}, {lon:.2f}) risk={risk}")
             alerted += 1
+
+        if alerted > 0:
+            try:
+                send_methodology_note(
+                    config['telegram_bot_token'],
+                    config['telegram_channel_id'],
+                    alerted,
+                )
+            except Exception as e:
+                logger.warning(f"Methodology note failed: {e}")
 
         logger.info(f"Pipeline complete — {alerted} new hotspot(s) alerted")
     finally:
