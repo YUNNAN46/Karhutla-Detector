@@ -13,12 +13,21 @@ def get_location_name(lat: float, lon: float) -> str:
         )
         response.raise_for_status()
         address = response.json().get('address', {})
-        return (
-            address.get('state')
-            or address.get('province')
-            or address.get('county')
-            or address.get('city')
-            or 'Indonesia'
-        )
+
+        state = address.get('state') or address.get('province')
+        city = address.get('city')
+        county = address.get('county')
+
+        if city:
+            sub = city  # e.g. "Kota Semarang" or "Palembang"
+        elif county:
+            # Nominatim returns "Kabupaten Semarang" or bare "Melawi"
+            sub = 'Kab. ' + (county[len('Kabupaten '):] if county.startswith('Kabupaten ') else county)
+        else:
+            sub = None
+
+        if sub and state:
+            return f"{sub}, {state}"
+        return state or 'Indonesia'
     except Exception:
         return 'Indonesia'

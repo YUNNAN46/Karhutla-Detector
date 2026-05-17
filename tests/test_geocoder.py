@@ -8,14 +8,39 @@ def _mock_response(address: dict) -> MagicMock:
     return resp
 
 
-def test_returns_state_when_present():
-    with patch('app.geocoder.requests.get', return_value=_mock_response({'state': 'Kalimantan Barat'})):
+def test_returns_city_and_state():
+    with patch('app.geocoder.requests.get', return_value=_mock_response(
+        {'city': 'Kota Semarang', 'state': 'Jawa Tengah'}
+    )):
+        assert get_location_name(-6.99, 110.42) == 'Kota Semarang, Jawa Tengah'
+
+
+def test_returns_city_without_kota_prefix_and_state():
+    with patch('app.geocoder.requests.get', return_value=_mock_response(
+        {'city': 'Palembang', 'state': 'Sumatera Selatan'}
+    )):
+        assert get_location_name(-2.92, 104.74) == 'Palembang, Sumatera Selatan'
+
+
+def test_returns_kabupaten_prefixed_county_and_state():
+    with patch('app.geocoder.requests.get', return_value=_mock_response(
+        {'county': 'Kabupaten Semarang', 'state': 'Jawa Tengah'}
+    )):
+        assert get_location_name(-7.22, 110.42) == 'Kab. Semarang, Jawa Tengah'
+
+
+def test_returns_kab_prefix_for_bare_county():
+    with patch('app.geocoder.requests.get', return_value=_mock_response(
+        {'county': 'Melawi', 'state': 'Kalimantan Barat'}
+    )):
+        assert get_location_name(-0.52, 111.34) == 'Kab. Melawi, Kalimantan Barat'
+
+
+def test_returns_state_only_when_no_city_or_county():
+    with patch('app.geocoder.requests.get', return_value=_mock_response(
+        {'state': 'Kalimantan Barat'}
+    )):
         assert get_location_name(-0.52, 111.34) == 'Kalimantan Barat'
-
-
-def test_falls_back_through_fields():
-    with patch('app.geocoder.requests.get', return_value=_mock_response({'county': 'Kapuas Hulu'})):
-        assert get_location_name(-0.52, 111.34) == 'Kapuas Hulu'
 
 
 def test_falls_back_to_indonesia_on_empty_address():
