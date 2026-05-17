@@ -22,8 +22,12 @@ def _load_geometries():
 
 def is_on_land(lat: float, lon: float) -> bool:
     try:
+        geometries = _load_geometries()
+        if not geometries:
+            logger.warning("No land geometries loaded — assuming land")
+            return True
         point = Point(lon, lat)
-        return any(geom.contains(point) for geom in _load_geometries())
+        return any(geom.contains(point) for geom in geometries)
     except Exception as e:
         logger.warning(f"Land check failed for ({lat},{lon}): {repr(e)} — assuming land")
         return True
