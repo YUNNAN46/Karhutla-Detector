@@ -83,7 +83,8 @@ async def recent_handler(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
         emoji = RISK_EMOJI.get(h['risk_level'], '❓')
         loc = html.escape(h['location_name']) if h['location_name'] else f"{h['lat']:.2f}°, {h['lon']:.2f}°"
         alerted_wib = datetime.fromisoformat(h['alerted_at']).astimezone(WIB).strftime('%H:%M WIB')
-        lines.append(f"{i}. {emoji} {h['risk_level']} — {loc} — {alerted_wib}")
+        maps_url = f"https://maps.google.com/?q={h['lat']},{h['lon']}"
+        lines.append(f"{i}. {emoji} {h['risk_level']} — {loc} — {alerted_wib}\n📍 {maps_url}")
 
     await update.message.reply_text('\n'.join(lines), parse_mode=ParseMode.HTML)
 

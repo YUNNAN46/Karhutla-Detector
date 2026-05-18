@@ -122,6 +122,7 @@ async def test_recent_authorized_with_hotspots():
     text = update.message.reply_text.call_args[0][0]
     assert "Kab. Semarang, Jawa Tengah" in text
     assert "HIGH" in text
+    assert "maps.google.com/?q=-0.5,111.0" in text
 
 
 async def test_health_db_error_replies_error_message():
