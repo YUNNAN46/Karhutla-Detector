@@ -15,7 +15,7 @@ from app.land_checker import is_on_land
 logger = logging.getLogger(__name__)
 
 
-def run_pipeline(config: dict) -> None:
+def run_pipeline(config: dict, state: dict) -> None:
     conn = init_db(config['db_path'])
     try:
         try:
@@ -62,7 +62,7 @@ def run_pipeline(config: dict) -> None:
             time.sleep(2)
 
             save_hotspot(conn, lat, lon, hotspot['frp'], hotspot['confidence'],
-                         risk, hotspot['acq_date'], alerted_at)
+                         risk, hotspot['acq_date'], alerted_at, location_name)
 
             try:
                 log_to_sheet(
@@ -87,6 +87,7 @@ def run_pipeline(config: dict) -> None:
             except Exception as e:
                 logger.warning(f"Methodology note failed: {e}")
 
+        state['last_run'] = datetime.now(timezone.utc)
         logger.info(f"Pipeline complete — {alerted} new hotspot(s) alerted")
     finally:
         conn.close()
