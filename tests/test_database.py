@@ -2,7 +2,8 @@ import os
 import sqlite3
 import tempfile
 import pytest
-from app.database import init_db, save_hotspot
+from datetime import datetime, timezone, timedelta
+from app.database import init_db, save_hotspot, get_health_stats, get_recent_hotspots
 
 
 def test_init_creates_hotspots_table():
@@ -72,4 +73,72 @@ def test_save_hotspot_location_name_defaults_to_null():
                  '2026-05-17', '2026-05-17T07:30:00+00:00')
     cursor = conn.execute("SELECT location_name FROM hotspots")
     assert cursor.fetchone()[0] is None
+    conn.close()
+
+
+def test_get_health_stats_counts_today():
+    conn = init_db(':memory:')
+    today_ts = datetime.now(timezone.utc).isoformat()
+    yesterday_ts = (datetime.now(timezone.utc) - timedelta(days=1)).isoformat()
+    save_hotspot(conn, -0.5, 111.0, 10.0, 'h', 'HIGH', '2026-05-17', today_ts, 'Kalimantan')
+    save_hotspot(conn, -0.6, 112.0, 5.0, 'n', 'LOW', '2026-05-16', yesterday_ts, 'Sumatra')
+    stats = get_health_stats(conn)
+    assert stats['total_today'] == 1
+    conn.close()
+
+
+def test_get_health_stats_counts_6h():
+    conn = init_db(':memory:')
+    recent_ts = datetime.now(timezone.utc).isoformat()
+    old_ts = (datetime.now(timezone.utc) - timedelta(hours=7)).isoformat()
+    save_hotspot(conn, -0.5, 111.0, 10.0, 'h', 'HIGH', '2026-05-17', recent_ts, 'Kalimantan')
+    save_hotspot(conn, -0.6, 112.0, 5.0, 'n', 'LOW', '2026-05-16', old_ts, 'Sumatra')
+    stats = get_health_stats(conn)
+    assert stats['count_6h'] == 1
+    conn.close()
+
+
+def test_get_health_stats_empty_db():
+    conn = init_db(':memory:')
+    stats = get_health_stats(conn)
+    assert stats == {'total_today': 0, 'count_6h': 0}
+    conn.close()
+
+
+def test_get_recent_hotspots_returns_within_6h():
+    conn = init_db(':memory:')
+    recent_ts = datetime.now(timezone.utc).isoformat()
+    old_ts = (datetime.now(timezone.utc) - timedelta(hours=7)).isoformat()
+    save_hotspot(conn, -0.5, 111.0, 10.0, 'h', 'HIGH', '2026-05-17', recent_ts, 'Kalimantan')
+    save_hotspot(conn, -0.6, 112.0, 5.0, 'n', 'LOW', '2026-05-16', old_ts, 'Sumatra')
+    rows = get_recent_hotspots(conn)
+    assert len(rows) == 1
+    assert rows[0]['location_name'] == 'Kalimantan'
+    conn.close()
+
+
+def test_get_recent_hotspots_ordered_newest_first():
+    conn = init_db(':memory:')
+    t1 = (datetime.now(timezone.utc) - timedelta(hours=1)).isoformat()
+    t2 = (datetime.now(timezone.utc) - timedelta(hours=2)).isoformat()
+    save_hotspot(conn, -0.5, 111.0, 10.0, 'h', 'HIGH', '2026-05-17', t2, 'Sumatra')
+    save_hotspot(conn, -0.6, 112.0, 5.0, 'n', 'LOW', '2026-05-16', t1, 'Kalimantan')
+    rows = get_recent_hotspots(conn)
+    assert rows[0]['location_name'] == 'Kalimantan'
+    conn.close()
+
+
+def test_get_recent_hotspots_empty():
+    conn = init_db(':memory:')
+    rows = get_recent_hotspots(conn)
+    assert rows == []
+    conn.close()
+
+
+def test_get_recent_hotspots_null_location_name():
+    conn = init_db(':memory:')
+    recent_ts = datetime.now(timezone.utc).isoformat()
+    save_hotspot(conn, -0.5, 111.0, 10.0, 'h', 'HIGH', '2026-05-17', recent_ts)
+    rows = get_recent_hotspots(conn)
+    assert rows[0]['location_name'] is None
     conn.close()
