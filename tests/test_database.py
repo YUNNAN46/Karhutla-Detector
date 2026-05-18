@@ -33,3 +33,36 @@ def test_save_hotspot_multiple_rows():
     cursor = conn.execute("SELECT COUNT(*) FROM hotspots")
     assert cursor.fetchone()[0] == 2
     conn.close()
+
+
+def test_init_creates_location_name_column():
+    conn = init_db(':memory:')
+    cursor = conn.execute("PRAGMA table_info(hotspots)")
+    columns = [row[1] for row in cursor.fetchall()]
+    assert 'location_name' in columns
+    conn.close()
+
+
+def test_init_migration_is_idempotent():
+    conn = init_db(':memory:')
+    conn2 = init_db(':memory:')  # second call must not raise
+    conn.close()
+    conn2.close()
+
+
+def test_save_hotspot_stores_location_name():
+    conn = init_db(':memory:')
+    save_hotspot(conn, -0.52, 111.34, 67.3, 'h', 'HIGH',
+                 '2026-05-17', '2026-05-17T07:30:00+00:00', 'Kab. Semarang, Jawa Tengah')
+    cursor = conn.execute("SELECT location_name FROM hotspots")
+    assert cursor.fetchone()[0] == 'Kab. Semarang, Jawa Tengah'
+    conn.close()
+
+
+def test_save_hotspot_location_name_defaults_to_null():
+    conn = init_db(':memory:')
+    save_hotspot(conn, -0.52, 111.34, 67.3, 'h', 'HIGH',
+                 '2026-05-17', '2026-05-17T07:30:00+00:00')
+    cursor = conn.execute("SELECT location_name FROM hotspots")
+    assert cursor.fetchone()[0] is None
+    conn.close()
