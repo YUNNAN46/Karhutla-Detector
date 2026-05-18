@@ -4,7 +4,7 @@ Sistem deteksi kebakaran hutan dan lahan (karhutla) berbasis satelit NASA FIRMS 
 
 ## Arsitektur
 
-Pipeline berjalan setiap 1 jam via APScheduler dan juga sekali langsung saat startup.
+Pipeline berjalan setiap 1 jam via APScheduler (BackgroundScheduler) dan juga sekali langsung saat startup. Bot Telegram berjalan paralel sebagai main event loop untuk menerima command dari admin.
 
 ```
 NASA FIRMS API → fetch → filter → dedup → weather → risk score → land check → alert → log
@@ -14,8 +14,8 @@ NASA FIRMS API → fetch → filter → dedup → weather → risk score → lan
 
 | File | Fungsi |
 |------|--------|
-| `main.py` | Entry point, scheduler setup, config dari env |
-| `scheduler.py` | Orkestrasi pipeline end-to-end |
+| `main.py` | Entry point, BackgroundScheduler + bot polling, config dari env |
+| `scheduler.py` | Orkestrasi pipeline end-to-end, update shared state `last_run` |
 | `fetcher.py` | Ambil data hotspot dari NASA FIRMS VIIRS NRT |
 | `filter.py` | Filter confidence (nominal/high) + bbox Indonesia |
 | `deduplicator.py` | Skip hotspot yang sudah di-alert dalam 6 jam (grid ~1km) |
@@ -24,7 +24,17 @@ NASA FIRMS API → fetch → filter → dedup → weather → risk score → lan
 | `geocoder.py` | Reverse geocode koordinat → nama kota/kabupaten + provinsi |
 | `alert_sender.py` | Kirim alert + narasi metodologi ke Telegram (HTML parse mode) |
 | `sheet_logger.py` | Catat hotspot ke Google Sheets via service account |
-| `database.py` | SQLite init dan simpan hotspot |
+| `database.py` | SQLite init, simpan hotspot, query stats dan recent hotspots |
+| `bot.py` | Telegram bot command handler untuk admin (`/health`, `/recent`) |
+
+### Admin Bot Commands
+
+Bot hanya menerima command dari `TELEGRAM_ADMIN_ID`. Kirim langsung ke bot (bukan channel).
+
+| Command | Respons |
+|---------|---------|
+| `/health` | Status sistem: last pipeline run (WIB), hotspot hari ini, hotspot 6 jam terakhir, scheduler status |
+| `/recent` | Semua hotspot dalam 6 jam terakhir: risk level, lokasi, waktu WIB, link Google Maps |
 
 ## Environment Variables (`.env`)
 
@@ -32,10 +42,13 @@ NASA FIRMS API → fetch → filter → dedup → weather → risk score → lan
 FIRMS_API_KEY=                    # NASA FIRMS API key (gratis di firms.modaps.eosdis.nasa.gov)
 TELEGRAM_BOT_TOKEN=               # Token bot Telegram dari @BotFather
 TELEGRAM_CHANNEL_ID=              # ID channel Telegram (format: @nama_channel atau -100xxx)
+TELEGRAM_ADMIN_ID=                # Telegram user ID admin untuk bot commands (integer)
 GOOGLE_SHEET_ID=                  # ID Google Sheet dari URL
 GOOGLE_SERVICE_ACCOUNT_JSON=      # Path ke file JSON service account di dalam container
 DATA_DIR=                         # Opsional, default: /app/data
 ```
+
+Untuk mendapatkan `TELEGRAM_ADMIN_ID`: kirim pesan ke @userinfobot di Telegram.
 
 ## Credentials
 
@@ -64,7 +77,7 @@ pip install -r requirements.txt shapely==2.1.2
 pytest tests/ -v
 ```
 
-53 test tersebar di 8 file. Semua modul di-test dengan mock.
+76 test tersebar di 9 file. Semua modul di-test dengan mock.
 
 ## Land Detection
 
