@@ -78,8 +78,9 @@ def test_save_hotspot_location_name_defaults_to_null():
 
 def test_get_health_stats_counts_today():
     conn = init_db(':memory:')
-    today_ts = datetime.now(timezone.utc).isoformat()
-    yesterday_ts = (datetime.now(timezone.utc) - timedelta(days=1)).isoformat()
+    today_date = datetime.now(timezone.utc).strftime('%Y-%m-%d')
+    today_ts = f"{today_date}T12:00:00+00:00"  # pin to midday — safe across midnight
+    yesterday_ts = (datetime.now(timezone.utc) - timedelta(days=2)).strftime('%Y-%m-%d') + 'T12:00:00+00:00'
     save_hotspot(conn, -0.5, 111.0, 10.0, 'h', 'HIGH', '2026-05-17', today_ts, 'Kalimantan')
     save_hotspot(conn, -0.6, 112.0, 5.0, 'n', 'LOW', '2026-05-16', yesterday_ts, 'Sumatra')
     stats = get_health_stats(conn)
@@ -90,7 +91,7 @@ def test_get_health_stats_counts_today():
 def test_get_health_stats_counts_6h():
     conn = init_db(':memory:')
     recent_ts = datetime.now(timezone.utc).isoformat()
-    old_ts = (datetime.now(timezone.utc) - timedelta(hours=7)).isoformat()
+    old_ts = (datetime.now(timezone.utc) - timedelta(hours=12)).isoformat()  # 12h margin avoids 6h boundary race
     save_hotspot(conn, -0.5, 111.0, 10.0, 'h', 'HIGH', '2026-05-17', recent_ts, 'Kalimantan')
     save_hotspot(conn, -0.6, 112.0, 5.0, 'n', 'LOW', '2026-05-16', old_ts, 'Sumatra')
     stats = get_health_stats(conn)
@@ -108,12 +109,13 @@ def test_get_health_stats_empty_db():
 def test_get_recent_hotspots_returns_within_6h():
     conn = init_db(':memory:')
     recent_ts = datetime.now(timezone.utc).isoformat()
-    old_ts = (datetime.now(timezone.utc) - timedelta(hours=7)).isoformat()
+    old_ts = (datetime.now(timezone.utc) - timedelta(hours=12)).isoformat()
     save_hotspot(conn, -0.5, 111.0, 10.0, 'h', 'HIGH', '2026-05-17', recent_ts, 'Kalimantan')
     save_hotspot(conn, -0.6, 112.0, 5.0, 'n', 'LOW', '2026-05-16', old_ts, 'Sumatra')
     rows = get_recent_hotspots(conn)
     assert len(rows) == 1
     assert rows[0]['location_name'] == 'Kalimantan'
+    assert rows[0]['risk_level'] == 'HIGH'
     conn.close()
 
 
@@ -125,6 +127,7 @@ def test_get_recent_hotspots_ordered_newest_first():
     save_hotspot(conn, -0.6, 112.0, 5.0, 'n', 'LOW', '2026-05-16', t1, 'Kalimantan')
     rows = get_recent_hotspots(conn)
     assert rows[0]['location_name'] == 'Kalimantan'
+    assert rows[1]['location_name'] == 'Sumatra'
     conn.close()
 
 
