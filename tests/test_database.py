@@ -1,4 +1,6 @@
+import os
 import sqlite3
+import tempfile
 import pytest
 from app.database import init_db, save_hotspot
 
@@ -44,10 +46,15 @@ def test_init_creates_location_name_column():
 
 
 def test_init_migration_is_idempotent():
-    conn = init_db(':memory:')
-    conn2 = init_db(':memory:')  # second call must not raise
-    conn.close()
-    conn2.close()
+    with tempfile.NamedTemporaryFile(suffix='.db', delete=False) as f:
+        db_path = f.name
+    try:
+        conn = init_db(db_path)
+        conn.close()
+        conn2 = init_db(db_path)  # column already exists — must not raise
+        conn2.close()
+    finally:
+        os.unlink(db_path)
 
 
 def test_save_hotspot_stores_location_name():
