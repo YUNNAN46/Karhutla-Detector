@@ -1,3 +1,4 @@
+import html
 import logging
 import sqlite3
 from datetime import datetime, timezone, timedelta
@@ -14,7 +15,8 @@ logger = logging.getLogger(__name__)
 
 
 def _is_admin(update: Update, admin_id: int) -> bool:
-    return update.effective_user.id == admin_id
+    user = update.effective_user
+    return user is not None and user.id == admin_id
 
 
 async def health_handler(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -28,8 +30,10 @@ async def health_handler(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
 
     try:
         conn = sqlite3.connect(db_path)
-        stats = get_health_stats(conn)
-        conn.close()
+        try:
+            stats = get_health_stats(conn)
+        finally:
+            conn.close()
     except Exception as e:
         logger.error(f"DB error in /health: {e}")
         await update.message.reply_text("⚠️ Gagal membaca database.")
@@ -61,8 +65,10 @@ async def recent_handler(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
 
     try:
         conn = sqlite3.connect(db_path)
-        hotspots = get_recent_hotspots(conn)
-        conn.close()
+        try:
+            hotspots = get_recent_hotspots(conn)
+        finally:
+            conn.close()
     except Exception as e:
         logger.error(f"DB error in /recent: {e}")
         await update.message.reply_text("⚠️ Gagal membaca database.")
@@ -75,7 +81,7 @@ async def recent_handler(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
     lines = [f"📋 <b>Hotspot dalam 6 jam terakhir ({len(hotspots)} titik)</b>\n"]
     for i, h in enumerate(hotspots, 1):
         emoji = RISK_EMOJI.get(h['risk_level'], '❓')
-        loc = h['location_name'] if h['location_name'] else f"{h['lat']:.2f}°, {h['lon']:.2f}°"
+        loc = html.escape(h['location_name']) if h['location_name'] else f"{h['lat']:.2f}°, {h['lon']:.2f}°"
         alerted_wib = datetime.fromisoformat(h['alerted_at']).astimezone(WIB).strftime('%H:%M WIB')
         lines.append(f"{i}. {emoji} {h['risk_level']} — {loc} — {alerted_wib}")
 

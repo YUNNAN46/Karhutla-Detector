@@ -17,6 +17,12 @@ def test_is_admin_false():
     assert _is_admin(update, 12345) is False
 
 
+def test_is_admin_none_user():
+    update = MagicMock()
+    update.effective_user = None
+    assert _is_admin(update, 12345) is False
+
+
 async def test_health_unauthorized():
     update = MagicMock()
     update.effective_user.id = 99999
@@ -116,6 +122,32 @@ async def test_recent_authorized_with_hotspots():
     text = update.message.reply_text.call_args[0][0]
     assert "Kab. Semarang, Jawa Tengah" in text
     assert "HIGH" in text
+
+
+async def test_health_db_error_replies_error_message():
+    update = MagicMock()
+    update.effective_user.id = 12345
+    update.message.reply_text = AsyncMock()
+    context = MagicMock()
+    context.bot_data = {'admin_id': 12345, 'db_path': ':memory:', 'state': {}}
+
+    with patch('app.bot.sqlite3.connect', side_effect=Exception("DB down")):
+        await health_handler(update, context)
+
+    update.message.reply_text.assert_called_once_with("⚠️ Gagal membaca database.")
+
+
+async def test_recent_db_error_replies_error_message():
+    update = MagicMock()
+    update.effective_user.id = 12345
+    update.message.reply_text = AsyncMock()
+    context = MagicMock()
+    context.bot_data = {'admin_id': 12345, 'db_path': ':memory:', 'state': {}}
+
+    with patch('app.bot.sqlite3.connect', side_effect=Exception("DB down")):
+        await recent_handler(update, context)
+
+    update.message.reply_text.assert_called_once_with("⚠️ Gagal membaca database.")
 
 
 async def test_recent_null_location_name_falls_back_to_coords():
