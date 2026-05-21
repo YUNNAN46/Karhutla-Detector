@@ -48,19 +48,6 @@ def run_pipeline(config: dict, state: dict) -> None:
             else:
                 location_name = "Perairan - Kemungkinan gas flare atau kapal laut"
 
-            try:
-                send_alert(
-                    config['telegram_bot_token'],
-                    config['telegram_channel_id'],
-                    lat, lon, hotspot['frp'],
-                    weather['humidity'], weather['wind_speed'], risk,
-                    location_name,
-                )
-            except Exception as e:
-                logger.warning(f"Telegram alert failed for ({lat:.2f},{lon:.2f}): {e}")
-
-            time.sleep(2)
-
             save_hotspot(conn, lat, lon, hotspot['frp'], hotspot['confidence'],
                          risk, hotspot['acq_date'], alerted_at, location_name)
 
@@ -73,6 +60,23 @@ def run_pipeline(config: dict, state: dict) -> None:
                 )
             except Exception as e:
                 logger.warning(f"Sheet logging failed: {repr(e)}")
+
+            if risk == 'LOW':
+                logger.info(f"Skipped Telegram alert for ({lat:.2f}, {lon:.2f}) risk=LOW")
+                continue
+
+            try:
+                send_alert(
+                    config['telegram_bot_token'],
+                    config['telegram_channel_id'],
+                    lat, lon, hotspot['frp'],
+                    weather['humidity'], weather['wind_speed'], risk,
+                    location_name,
+                )
+            except Exception as e:
+                logger.warning(f"Telegram alert failed for ({lat:.2f},{lon:.2f}): {e}")
+
+            time.sleep(2)
 
             logger.info(f"Alerted hotspot ({lat:.2f}, {lon:.2f}) risk={risk}")
             alerted += 1
